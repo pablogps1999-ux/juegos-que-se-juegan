@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Peleas · Juegitos que se juegan</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+body{margin:0;overflow:hidden;background:#171429;color:#fff;font-family:Arial,sans-serif;font-weight:700;user-select:none;-webkit-user-select:none;touch-action:none}
+*{box-sizing:border-box}
+html,body,button{touch-action:manipulation}
+html,body{margin:0;height:100%;background:#0b0f1a;color:#eef2f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.screen{position:absolute;inset:0;overflow:auto;padding:18px 14px 40px;display:flex;flex-direction:column;align-items:center}
+.wrap{width:100%;max-width:600px}
+h1{text-align:center;margin:6px 0 2px;font-size:32px}
+.sub{text-align:center;color:#93a0b4;margin:0 0 16px}
+.back{color:#93a0b4;text-decoration:none;font-size:14px}
+.card{background:#171f31;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.card h3{margin:0 0 10px;font-size:15px;color:#b8c4d6}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;background:#e63946;color:#fff;cursor:pointer;width:100%}
+button.alt{background:transparent;border:2px solid #e63946;color:#eef2f7}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],input:not([type]){font:inherit;width:100%;padding:12px;border-radius:12px;border:2px solid #34405a;background:#0b0f1a;color:#eef2f7;margin-bottom:10px}
+input.code{text-align:center;text-transform:uppercase;letter-spacing:.25em;font-size:20px}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pick canvas{width:100%;height:auto;border-radius:10px;border:3px solid transparent;background:#0b0f1a;cursor:pointer}
+.pick canvas.sel{border-color:#e63946}
+.pick canvas.taken{opacity:.25;cursor:not-allowed}
+.err{color:#ff7b6b;font-size:14px;text-align:center;margin:4px 0}
+.big{font-size:46px;font-weight:900;letter-spacing:.2em;text-align:center}
+#menu{z-index:3;background:#0b0f1a}
+#hud{position:fixed;inset:8px 8px auto;display:flex;gap:16px}
+.b{flex:1;background:#333;border-radius:8px;overflow:hidden}.b i{display:block;height:20px;background:#2ecc71}.b u{display:block;height:6px;background:#ff5ca8;width:0}
+#msg{position:fixed;top:28%;width:100%;text-align:center;font-size:8vmin;color:#ffd60a;text-shadow:3px 3px #000;pointer-events:none}
+#pad{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between}
+#pad button{width:auto;padding:8px;margin:3px;touch-action:none;min-width:54px;min-height:50px;opacity:.85}
+#again{position:fixed;top:50%;left:50%;transform:translateX(-50%);width:auto;display:none}
+</style></head><body>
+<div class="screen" id="menu"><div class="wrap">
+<a class="back" href="index.html">← Juegitos que se juegan</a>
+<h1>🥊 Peleas</h1><p class="sub">¡Que empiecen los trancazos! 1 contra 1, online.</p>
+<div class="card"><h3>Tu nombre</h3><input id="name" maxlength="10" value="Peleador"></div>
+<div class="card"><h3>Elige tu personaje</h3><div class="pick" id="faces"></div></div>
+<div class="card"><button id="host">Crear sala</button><div class="big" id="room"></div><button id="bot" class="alt" style="margin-top:8px">🤖 Practicar vs bot</button></div>
+<div class="card"><button id="mKeys" class="alt">⌨️ Configurar teclas</button><div class="opts" id="klist" hidden style="margin-top:8px"></div></div>
+<div class="card"><input id="code" class="code" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button id="join" class="alt">Entrar a la sala</button><p class="err" id="info"></p></div>
+</div></div>
+<div id="hud"><div class="b"><i id="h0"></i><u id="m0"></u><span id="n0"></span></div><div class="b"><i id="h1"></i><u id="m1"></u><span id="n1"></span></div></div>
+<div id="msg"></div><button id="again">Revancha</button>
+<div id="pad"><div><button data-k="a">◀</button><button data-k="w">▲</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<div><button data-k="j">👊</button><button data-k="k">🦵</button><button data-k="l">⤴️</button><button data-k=" ">🛡️</button><button data-k="i">🩴</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), T=THREE;
+const P=[['Leo','#e8b98a','#3b2314','#d62828'],['Maya','#8d5524','#141414','#1d70b8'],['Kenji','#f1c27d','#141414','#2a9d8f'],['Sofi','#ffdbac','#c0392b','#8e44ad'],['Omar','#6b4226','#222222','#f4a261'],['Luna','#c68642','#7b3f9e','#e76f51'],['Tito','#ffdbac','#f2d338','#264653'],['Ana','#e0ac69','#5a3825','#ff4d6d'],['Gus','#f1c27d','#9a9a9a','#6a994e'],['Zoe','#8d5524','#ff5ca8','#118ab2']];
+const CH=[
+{n:'Leo',skin:'#e8b98a',hair:'#3b2314',st:'short',kit:'#d62828'},
+{n:'Maya',skin:'#8d5524',hair:'#141414',st:'afro',kit:'#1d70b8'},
+{n:'Kenji',skin:'#f1c27d',hair:'#141414',st:'spiky',kit:'#2a9d8f'},
+{n:'Sofi',skin:'#ffdbac',hair:'#c0392b',st:'pony',kit:'#8e44ad'},
+{n:'Omar',skin:'#6b4226',hair:'#222222',st:'bald',kit:'#f4a261',beard:1},
+{n:'Luna',skin:'#c68642',hair:'#7b3f9e',st:'bun',kit:'#e76f51'},
+{n:'Tito',skin:'#ffdbac',hair:'#f2d338',st:'mohawk',kit:'#264653'},
+{n:'Ana',skin:'#e0ac69',hair:'#5a3825',st:'long',kit:'#ff4d6d',glasses:1},
+{n:'Gus',skin:'#f1c27d',hair:'#9a9a9a',st:'short',kit:'#6a994e',stache:1},
+{n:'Zoe',skin:'#8d5524',hair:'#ff5ca8',st:'bob',kit:'#118ab2'}];
+function drawFace(c,i,x,y,r){
+  const h=CH[i];c.save();c.translate(x,y);c.scale(r/12,r/12);
+  c.fillStyle=h.skin;c.beginPath();c.arc(0,0,12,0,7);c.fill();
+  c.fillStyle=h.hair;
+  const cap=()=>{c.beginPath();c.arc(0,0,12.8,Math.PI,0);c.fill()};
+  switch(h.st){
+    case 'afro':c.beginPath();c.arc(0,-4,17,0,7);c.fill();c.fillStyle=h.skin;c.beginPath();c.arc(0,3,11,0,7);c.fill();break;
+    case 'spiky':cap();for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(k*5-3.5,-9);c.lineTo(k*5,-21);c.lineTo(k*5+3.5,-9);c.fill()}break;
+    case 'mohawk':cap();c.fillRect(-3.5,-23,7,16);break;
+    case 'pony':cap();c.beginPath();c.ellipse(14,6,5,11,.35,0,7);c.fill();break;
+    case 'bun':cap();c.beginPath();c.arc(0,-15,6.5,0,7);c.fill();break;
+    case 'long':cap();c.fillRect(-12.8,0,5,24);c.fillRect(7.8,0,5,24);break;
+    case 'bob':cap();c.fillRect(-13.2,0,6,13);c.fillRect(7.2,0,6,13);break;
+    case 'short':cap();break;
+  }
+  c.fillStyle='#1b1b1b';c.beginPath();c.arc(-4.5,1.5,1.9,0,7);c.arc(4.5,1.5,1.9,0,7);c.fill();
+  if(h.beard){c.fillStyle=h.hair;c.beginPath();c.moveTo(-11.5,3);c.quadraticCurveTo(0,20,11.5,3);c.quadraticCurveTo(0,8,-11.5,3);c.fill()}
+  if(h.stache){c.fillStyle=h.hair;c.beginPath();c.ellipse(0,5,5.5,1.9,0,0,7);c.fill()}
+  c.strokeStyle='#7a2e2e';c.lineWidth=1.6;c.lineCap='round';c.beginPath();c.arc(0,4.5,4,.2*Math.PI,.8*Math.PI);c.stroke();
+  if(h.glasses){c.strokeStyle='#222';c.lineWidth=1.4;c.beginPath();c.arc(-4.5,1.5,4,0,7);c.moveTo(8.5,1.5);c.arc(4.5,1.5,4,0,7);c.moveTo(-.5,1.5);c.lineTo(.5,1.5);c.stroke()}
+  c.restore();
+}
+function faceCanvas(i,s){const cv=document.createElement('canvas');cv.width=cv.height=s;const c=cv.getContext('2d');
+  c.fillStyle=CH[i].kit;c.beginPath();c.arc(s/2,s/2,s/2,0,7);c.fill();drawFace(c,i,s/2,s/2+1,s*.34);return cv}
+const myName=()=>($('name').value.trim()||'Peleador').slice(0,10);
+let foeName='Bot',sel=0,conn=null,bot=false,isHost=true,on=false,me,foe,foeModel,hands,chick=null,chickT=8,botT=1;
+function pick(i){sel=i;[...$('faces').children].forEach((x,n)=>x.classList.toggle('sel',n==i))}
+CH.forEach((h,i)=>{const cv=faceCanvas(i,96);cv.title=h.n;cv.onclick=()=>pick(i);$('faces').append(cv)});pick(0);
+/* escena */
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color('#171429');
+const cam=new T.PerspectiveCamera(70,1,.1,100);S.add(cam);
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?90:70;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new T.HemisphereLight('#ffffff','#444466',1));const sun=new T.DirectionalLight('#ffffff',.5);sun.position.set(3,8,4);S.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function mesh(g,c,x,y,z,par=S){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);par.add(m);return m}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d), ball=r=>new T.SphereGeometry(r,14,10);
+mesh(new T.CylinderGeometry(7,7,.4,8),'#c9ced8',0,-.2,0).rotation.y=Math.PI/8;
+for(let i=0;i<8;i++){const a=i*Math.PI/4,g=new T.Group();g.position.set(Math.sin(a)*6.4,0,Math.cos(a)*6.4);g.rotation.y=a;S.add(g);
+ for(const y of[.6,1.2,1.8])mesh(box(4.9,.06,.06),'#222222',0,y,0,g);mesh(box(.25,2,.25),'#e63946',2.45,1,0,g)}
+for(let i=0;i<160;i++){const a=Math.random()*7,r=9+Math.random()*5;mesh(ball(.35),P[i%10][3],Math.sin(a)*r,r-9,Math.cos(a)*r)}
+
+function fighter(i){const [,sk,h,kit]=P[i],g=new T.Group();
+ mesh(box(.3,.8,.3),sk,-.22,.4,0,g);mesh(box(.3,.8,.3),sk,.22,.4,0,g);mesh(box(.8,.3,.45),kit,0,.85,0,g);mesh(box(.75,.6,.4),sk,0,1.28,0,g);
+ mesh(ball(.34),sk,0,1.9,0,g);mesh(ball(.35),h,0,2.02,-.06,g);
+ mesh(ball(.06),'#111111',-.12,1.92,.31,g);mesh(ball(.06),'#111111',.12,1.92,.31,g);mesh(box(.22,.05,.05),'#111111',0,1.76,.32,g);
+ g.userData.g=[-1,1].map(s=>mesh(ball(.19),'#e63946',s*.42,1.5,.4,g));S.add(g);return g}
+function myHands(i){const sk=P[i][1],g=new T.Group();cam.add(g);
+ g.userData.g=[-1,1].map(s=>{const a=new T.Group();a.position.set(s*.42,-.38,-.8);g.add(a);mesh(box(.13,.13,.6),sk,s*.05,-.08,.3,a);mesh(ball(.15),'#1d70b8',0,0,0,a);return a});
+ g.userData.leg=mesh(box(.22,.22,1),sk,.2,-1.4,-.7,g);return g}
+function chicken(){const g=new T.Group();mesh(ball(.3),'#ffd60a',0,0,0,g);mesh(ball(.18),'#ffd60a',0,.35,.15,g);mesh(box(.12,.08,.2),'#ff7b00',0,.33,.36,g);mesh(box(.06,.15,.15),'#e63946',0,.55,.15,g);S.add(g);return g}
+
+/* pelea */
+const newF=(i,z)=>({i,x:0,z,hp:100,m:0,cd:0,atk:'',t:0,block:false,chick:0});
+function start(other){
+ [foeModel,hands,chick].forEach(o=>o&&o.parent.remove(o));chick=null;chickT=8;
+ me=newF(sel,isHost?3:-3);foe=newF(other,isHost?-3:3);foeModel=fighter(other);hands=myHands(sel);
+ $('menu').style.display=$('again').style.display='none';$('n0').textContent=myName()+' (tú)';$('n1').textContent=foeName;
+ say('¡PELEEN!');on=true}
+let msgT;function say(t){$('msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>{if(on)$('msg').textContent=''},800)}
+const send=o=>conn&&conn.open&&conn.send(o);
+const ATK={j:{d:6,r:1.9,cd:.35},k:{d:10,r:2.3,cd:.7},l:{d:15,r:1.6,cd:1},i:{d:30,r:99,cd:1}};
+const dist=()=>Math.hypot(me.x-foe.x,me.z-foe.z);
+function attack(f,k){const a=ATK[k];if(!on||f.cd>0||f.block||(k=='i'&&f.m<100))return;
+ f.cd=a.cd;f.atk=k;f.t=.3;if(k=='i'){f.m=0;say('🩴 ¡CHANCLAZO!')}
+ let d=a.d;if(f.chick>0&&k!='i'){d*=2;f.chick--}
+ if(f===me){send({t:'atk',k,d});if(bot)hurt(foe,me,k,d)}else hurt(me,foe,k,d)}
+/* quien recibe el golpe calcula el daño */
+function hurt(v,by,k,d){if(!on||dist()>ATK[k].r)return;
+ if(v.block&&k!='i')d=Math.ceil(d*.2);
+ v.hp=Math.max(0,v.hp-d);v.m=Math.min(100,v.m+d);by.m=Math.min(100,by.m+d*1.5);
+ say(v.block?'¡Cubierto!':['¡PUM!','¡ZAS!','¡TÓMALA!','¡AY, NANITA!'][Math.random()*4|0]);
+ if(v===me)send({t:'hp',hp:me.hp,m:me.m,fm:foe.m});
+ if(!v.hp)end(v===foe)}
+function end(win){on=false;$('msg').textContent=win?'🏆 ¡GANASTE! ¡Salió volando!':'💫 ¡Te noquearon!';$('again').style.display='block'}
+$('again').onclick=()=>{send({t:'again'});start(foe.i)};
+
+/* controles */
+const keys={},ACT=[['w','Acercarse'],['s','Alejarse'],['a','Rodear izq.'],['d','Rodear der.'],['j','Golpe'],['k','Patada'],['l','Gancho'],[' ','Cubrirse'],['i','Chanclazo']];
+let K={},bind=null;ACT.forEach(a=>K[a[0]]=a[0]);
+try{Object.assign(K,JSON.parse(localStorage.getItem('peleas-keys')||'{}'))}catch(e){}
+function renderKeys(){$('klist').innerHTML='';ACT.forEach(([id,n])=>{const b=document.createElement('button');b.textContent=n+': '+(bind==id?'...':K[id]==' '?'Espacio':K[id].toUpperCase());b.onclick=()=>{bind=id;renderKeys();b.blur()};$('klist').append(b)})}
+$('mKeys').onclick=()=>{$('klist').hidden=!$('klist').hidden;bind=null;renderKeys()};
+function press(k,v){if(v&&!keys[k]&&ATK[k]&&me)attack(me,k);keys[k]=v}
+const act=e=>Object.keys(K).find(a=>K[a]==e.key.toLowerCase());
+addEventListener('keydown',e=>{if(bind){e.preventDefault();const k=e.key.toLowerCase(),o=act(e);if(o)K[o]=K[bind];K[bind]=k;bind=null;try{localStorage.setItem('peleas-keys',JSON.stringify(K))}catch(x){}renderKeys();return}
+ if(e.target.tagName=='INPUT')return;const a=act(e);if(a){e.preventDefault();press(a,true)}});
+addEventListener('keyup',e=>{const a=act(e);if(a)press(a,false)});
+document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();press(b.dataset.k,true)};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>press(b.dataset.k,false)});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+
+/* online */
+const info=t=>$('info').textContent=t;
+function wire(c){conn=c;c.on('open',()=>c.send({t:'hi',i:sel,n:myName()}));
+ c.on('data',o=>{
+  if(o.t=='hi'){bot=false;foeName=String(o.n).slice(0,10);start(o.i)}
+  if(!me)return;
+  if(o.t=='pos'){foe.x=o.x;foe.z=o.z;foe.block=o.b}
+  if(o.t=='atk'){foe.atk=o.k;foe.t=.3;if(o.k=='i'){foe.m=0;say('🩴 ¡CHANCLAZO!')}hurt(me,foe,o.k,o.d)}
+  if(o.t=='hp'){foe.hp=o.hp;foe.m=o.m;me.m=o.fm;say('¡PUM!');if(!foe.hp)end(true)}
+  if(o.t=='chick')spawn(o.x,o.z);
+  if(o.t=='got'&&chick){S.remove(chick);chick=null;foe.chick=3}
+  if(o.t=='again')start(foe.i)});
+ c.on('close',()=>{on=false;$('menu').style.display='flex';info('Tu rival se desconectó')})}
+let peer;
+function newPeer(id){if(peer)peer.destroy();conn=null;peer=id?new Peer(id):new Peer();peer.on('error',e=>info('No se pudo conectar ('+e.type+'). Intenta otra vez.'));return peer}
+$('host').onclick=()=>{isHost=true;const code=Math.random().toString(36).slice(2,6).toUpperCase();info('Creando sala...');
+ const p=newPeer('peleas-'+code.toLowerCase());p.on('open',()=>($('room').textContent=code,info('Pásale el código a tu rival. Esperando...')));
+ p.on('connection',c=>{if(conn&&conn.open)c.close();else wire(c)})};
+$('join').onclick=()=>{isHost=false;info('Conectando...');const p=newPeer();p.on('open',()=>wire(p.connect('peleas-'+$('code').value.trim().toLowerCase())))};
+$('bot').onclick=()=>{if(peer)peer.destroy();conn=null;bot=true;isHost=true;const r=(sel+1+(Math.random()*9|0))%10;foeName=CH[r].n+' (bot)';start(r)};
+
+function spawn(x,z){if(chick)S.remove(chick);chick=chicken();chick.position.set(x,.5,z)}
+/* bucle */
+let last=0,sent=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+ if(!me){cam.position.set(Math.sin(now/5000)*9,5,Math.cos(now/5000)*9);cam.lookAt(0,1,0);R.render(S,cam);return}
+ for(const f of[me,foe]){f.cd-=dt;f.t-=dt}
+ let dx=foe.x-me.x,dz=foe.z-me.z,d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+ if(on){me.block=!!keys[' '];const v=(me.block?1.5:3.2)*dt,fw=(keys.w?1:0)-(keys.s?1:0),sd=(keys.d?1:0)-(keys.a?1:0);
+  if(d>1.2||fw<0){me.x+=dx*fw*v;me.z+=dz*fw*v}me.x-=dz*sd*v;me.z+=dx*sd*v;
+  const l=Math.hypot(me.x,me.z);if(l>5.8){me.x*=5.8/l;me.z*=5.8/l}
+  if(bot){botT-=dt;if(d>1.7){foe.x-=dx*1.8*dt;foe.z-=dz*1.8*dt}
+   if(botT<0){botT=.5+Math.random()*.7;foe.block=Math.random()<.25;if(!foe.block)attack(foe,foe.m>=100?'i':'jjkl'[Math.random()*4|0])}}
+  if(isHost&&!chick&&(chickT-=dt)<0){chickT=12;const x=Math.random()*6-3,z=Math.random()*6-3;spawn(x,z);send({t:'chick',x,z})}
+  if(chick&&Math.hypot(chick.position.x-me.x,chick.position.z-me.z)<.8){S.remove(chick);chick=null;me.chick=3;say('🐔 ¡Pollo de hule! Doble daño');send({t:'got'})}
+  if(now-sent>50){sent=now;send({t:'pos',x:me.x,z:me.z,b:me.block})}}
+ if(chick)chick.rotation.y+=dt*3;
+ cam.position.set(me.x,1.85,me.z);cam.lookAt(foe.x,1.55,foe.z);
+ if(foe.hp){foeModel.position.set(foe.x,0,foe.z);foeModel.rotation.set(0,Math.atan2(me.x-foe.x,me.z-foe.z),0)}
+ else{foeModel.position.x-=(me.x-foe.x)*dt*3;foeModel.position.z-=(me.z-foe.z)*dt*3;foeModel.position.y+=dt*5;foeModel.rotation.x-=dt*12}
+ foeModel.userData.g.forEach((g,n)=>{const hit=foe.t>0&&n==1;g.position.set((n?1:-1)*(foe.block?.16:.42),foe.block?1.85:1.5,hit?1.1:.45)});
+ hands.userData.g.forEach((a,n)=>{const s=n?1:-1,hit=me.t>0&&me.atk!='k'&&n==(me.atk=='l'?0:1);
+  a.position.set(s*(me.block?.14:hit?.08:.42),me.block?-.05:hit?(me.atk=='l'?.05:-.15):-.38,hit?-1.35:-.8)});
+ hands.userData.leg.position.y=me.t>0&&me.atk=='k'?-.5:-2;hands.userData.leg.position.z=-1.1;
+ [me,foe].forEach((f,n)=>{$('h'+n).style.width=f.hp+'%';$('m'+n).style.width=f.m+'%'});
+ R.render(S,cam)}
+requestAnimationFrame(loop);
+</script><script src="firebase-config.js"></script><script src="cuenta.js"></script>
+<script>if(window.Cuenta&&Cuenta.ready)Cuenta.ready(function(p){document.getElementById('name').value=p.name;pick(p.ch||0)});</script>
+</body></html>
